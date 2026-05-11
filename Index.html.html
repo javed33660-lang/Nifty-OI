@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Nifty OI Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0d1117;color:#e6edf3;font-family:'Segoe UI',sans-serif;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+
+header{background:#161b22;border-bottom:1px solid #30363d;padding:7px 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;flex-shrink:0}
+header h1{font-size:15px;font-weight:700;color:#58a6ff}
+.hright{display:flex;align-items:center;gap:10px}
+#sbar{display:flex;align-items:center;gap:5px;font-size:11px;color:#8b949e}
+#sdot{width:6px;height:6px;border-radius:50%;background:#484f58}
+#sdot.live{background:#3fb950;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.countdown{background:#1f2937;border:1px solid #30363d;border-radius:20px;padding:3px 10px;font-size:11px;color:#8b949e;display:flex;align-items:center;gap:5px}
+.countdown .cd-val{font-size:13px;font-weight:700;color:#58a6ff;min-width:32px;text-align:center}
+.countdown.soon .cd-val{color:#f85149;animation:pulse .5s infinite}
+
+.setup-card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:16px;margin:14px;flex-shrink:0}
+.setup-card h2{font-size:13px;color:#8b949e;margin-bottom:10px}
+.field label{display:block;font-size:10px;color:#8b949e;margin-bottom:3px;text-transform:uppercase;letter-spacing:.5px}
+.field input{width:100%;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#e6edf3;padding:8px 10px;font-size:12px;outline:none;margin-bottom:8px}
+.field input:focus{border-color:#58a6ff}
+.field input::placeholder{color:#484f58}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{color:#fff;border:none;border-radius:6px;padding:9px 16px;font-size:12px;font-weight:600;cursor:pointer;transition:background .2s}
+.btn.blue{background:#1f6feb}.btn.blue:hover{background:#388bfd}
+.btn.demo{background:#6e40c9}.btn.demo:hover{background:#8957e5}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+
+.navbar{background:#161b22;border-bottom:1px solid #30363d;padding:6px 12px;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.nav-btn{background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:5px 11px;font-size:15px;cursor:pointer;line-height:1;transition:all .15s;flex-shrink:0}
+.nav-btn:hover:not(:disabled){background:#30363d;border-color:#58a6ff;color:#58a6ff}
+.nav-btn:disabled{opacity:.25;cursor:not-allowed}
+.ts-display{flex:1;background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:5px 8px;text-align:center;min-width:0}
+.ts-time{font-size:14px;font-weight:700;color:#58a6ff}
+.ts-date{font-size:9px;color:#484f58;margin-top:1px}
+.ts-counter{font-size:10px;color:#484f58;flex-shrink:0;white-space:nowrap}
+.demo-badge{background:#2d1f47;border:1px solid #6e40c9;border-radius:4px;padding:2px 6px;font-size:9px;color:#8957e5}
+
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:6px 12px;flex-shrink:0}
+.sc{background:#161b22;border:1px solid #30363d;border-radius:6px;padding:6px;text-align:center}
+.sc .lbl{font-size:9px;color:#8b949e;text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px}
+.sc .val{font-size:14px;font-weight:700;color:#e6edf3}
+.bull{color:#3fb950!important}.bear{color:#f85149!important}.neut{color:#d29922!important}
+
+.legend{display:flex;gap:8px;justify-content:center;padding:3px 12px;font-size:9px;flex-wrap:wrap;flex-shrink:0}
+.leg-item{display:flex;align-items:center;gap:3px;color:#8b949e}
+.leg-dot{width:9px;height:9px;border-radius:1px;flex-shrink:0}
+
+/* ── Resizable split layout ── */
+.split-container{display:flex;flex:1;overflow:hidden;min-height:0}
+
+.candle-panel{display:flex;flex-direction:column;overflow:hidden;min-width:80px}
+.oi-panel{display:flex;flex-direction:column;overflow:hidden;min-width:80px}
+
+.divider{width:6px;background:#21262d;cursor:col-resize;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:background .15s;position:relative;user-select:none}
+.divider:hover,.divider.dragging{background:#388bfd33}
+.divider::after{content:'⋮⋮';font-size:10px;color:#484f58;letter-spacing:-2px}
+
+.panel-hdr{font-size:10px;color:#8b949e;padding:4px 8px;border-bottom:1px solid #21262d;background:#161b22;text-transform:uppercase;letter-spacing:.5px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between}
+.panel-hdr span{color:#484f58;font-size:9px;font-style:italic}
+
+.candle-wrap{flex:1;padding:3px;min-height:0;position:relative}
+#candleChart{width:100%!important;height:100%!important}
+
+.oi-cols{display:grid;grid-template-columns:1fr auto 1fr;gap:2px;padding:3px 5px 2px;border-bottom:1px solid #21262d;background:#161b22;flex-shrink:0}
+.ch-ce{color:#f85149;font-size:8px;font-weight:700;text-align:right;text-transform:uppercase}
+.ch-mid{color:#484f58;font-size:8px;text-align:center;text-transform:uppercase}
+.ch-pe{color:#3fb950;font-size:8px;font-weight:700;text-align:left;text-transform:uppercase}
+.butterfly-wrap{flex:1;overflow-y:auto;padding:1px 4px;min-height:0}
+.butterfly-wrap::-webkit-scrollbar{width:3px}
+.butterfly-wrap::-webkit-scrollbar-thumb{background:#21262d;border-radius:2px}
+
+.brow{display:grid;grid-template-columns:1fr auto 1fr;gap:2px;align-items:center;min-height:20px}
+.brow.atm .slbl{background:#58a6ff18;border-color:#58a6ff55;color:#58a6ff;font-weight:700}
+.bce{display:flex;justify-content:flex-end;align-items:center;gap:2px}
+.bpe{display:flex;justify-content:flex-start;align-items:center;gap:2px}
+.bfc{height:14px;border-radius:2px 0 0 2px;min-width:1px;transition:width .25s;cursor:pointer}
+.bfp{height:14px;border-radius:0 2px 2px 0;min-width:1px;transition:width .25s;cursor:pointer}
+.bfc.add{background:#f85149bb}.bfc.sub{background:#f8514925;border:1px solid #f8514966}
+.bfp.add{background:#3fb950bb}.bfp.sub{background:#3fb95025;border:1px solid #3fb95066}
+.bval{font-size:8px;white-space:nowrap;min-width:24px;line-height:1}
+.bval.ce{text-align:right;color:#f85149}.bval.pe{text-align:left;color:#3fb950}
+.slbl{background:#161b22;border:1px solid #21262d;border-radius:2px;padding:1px 3px;font-size:8px;color:#8b949e;text-align:center;white-space:nowrap;min-width:44px}
+
+#tip{position:fixed;background:#1c2128;border:1px solid #388bfd;border-radius:8px;padding:9px 12px;font-size:11px;pointer-events:none;display:none;z-index:999;min-width:185px;box-shadow:0 4px 20px rgba(0,0,0,.85)}
+.ts2{font-size:12px;font-weight:700;color:#58a6ff;margin-bottom:5px}
+.tr2{display:flex;justify-content:space-between;gap:12px;margin:2px 0}
+.tl2{color:#8b949e}.tv2{font-weight:600}
+
+#err{background:#2d1b1b;border:1px solid #f85149;border-radius:6px;color:#f85149;font-size:12px;padding:8px 12px;margin:0 12px 6px;flex-shrink:0;display:none}
+#info{background:#1a2535;border:1px solid #1f6feb;border-radius:6px;color:#58a6ff;font-size:11px;padding:7px 12px;margin:0 12px 6px;flex-shrink:0;display:none}
+.empty-state{text-align:center;padding:20px;color:#484f58;font-size:11px}
+.lu{text-align:center;font-size:9px;color:#21262d;padding:2px;flex-shrink:0}
+
+@media(max-width:600px){
+  .split-container{flex-direction:column}
+  .divider{width:100%;height:6px;cursor:row-resize}
+  .divider::after{content:'···'}
+  .stats{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚡ NIFTY OI + Price</h1>
+  <div class="hright">
+    <div class="countdown" id="countdown">
+      <span>Next in</span>
+      <span class="cd-val" id="cd-val">--</span>
+    </div>
+    <div id="sbar"><div id="sdot"></div><span id="stxt">Not configured</span></div>
+  </div>
+</header>
+
+<div class="setup-card" id="setup-card">
+  <h2>🔧 Connect to Google Sheet</h2>
+  <div class="field">
+    <label>Web App URL</label>
+    <input type="text" id="sheet-url" placeholder="https://script.google.com/macros/s/YOUR_ID/exec"/>
+  </div>
+  <div class="btn-row">
+    <button class="btn blue" onclick="saveConfig()">Connect</button>
+    <button class="btn demo" onclick="loadDemo()">👁 Preview Demo</button>
+  </div>
+</div>
+
+<div id="err"></div>
+<div id="info"></div>
+
+<div class="navbar" id="navBar" style="display:none">
+  <button class="nav-btn" id="btn-first" onclick="goFirst()" title="First">⏮</button>
+  <button class="nav-btn" id="btn-prev"  onclick="goPrev()"  title="Prev ←">◀</button>
+  <div class="ts-display">
+    <div class="ts-time" id="ts-time">--:--</div>
+    <div class="ts-date" id="ts-date">--</div>
+  </div>
+  <button class="nav-btn" id="btn-next" onclick="goNext()" title="Next →">▶</button>
+  <button class="nav-btn" id="btn-last" onclick="goLast()" title="Latest">⏭</button>
+  <button class="nav-btn btn blue" onclick="refresh()" style="font-size:11px;padding:5px 9px">🔄</button>
+  <span class="ts-counter" id="ts-counter"></span>
+  <span class="demo-badge" id="demo-badge" style="display:none">DEMO</span>
+</div>
+
+<div class="stats" id="stats" style="display:none">
+  <div class="sc"><div class="lbl">CE Added</div><div class="val bear" id="s-cea">--</div></div>
+  <div class="sc"><div class="lbl">CE Exit</div><div class="val bull" id="s-ces">--</div></div>
+  <div class="sc"><div class="lbl">PE Added</div><div class="val bull" id="s-pea">--</div></div>
+  <div class="sc"><div class="lbl">PE Exit</div><div class="val bear" id="s-pes">--</div></div>
+  <div class="sc"><div class="lbl">Bias</div><div class="val neut" id="s-bias">--</div></div>
+</div>
+
+<div class="legend" id="legend" style="display:none">
+  <div class="leg-item"><div class="leg-dot" style="background:#f85149bb"></div>CE Added</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#f8514925;border:1px solid #f8514966"></div>CE Exit</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#3fb950bb"></div>PE Added</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#3fb95025;border:1px solid #3fb95066"></div>PE Exit</div>
+  <div class="leg-item" style="margin-left:8px">| Drag divider to resize panels</div>
+</div>
+
+<!-- Resizable split -->
+<div class="split-container" id="splitContainer" style="display:none">
+
+  <!-- Left: Candle Chart -->
+  <div class="candle-panel" id="candlePanel">
+    <div class="panel-hdr">
+      📈 Nifty 3-Min Candles
+      <span>Click/hover candle → OI loads</span>
+    </div>
+    <div class="candle-wrap"><canvas id="candleChart"></canvas></div>
+  </div>
+
+  <!-- Drag handle -->
+  <div class="divider" id="divider"></div>
+
+  <!-- Right: OI Butterfly -->
+  <div class="oi-panel" id="oiPanel">
+    <div class="oi-cols">
+      <div class="ch-ce">← Call OI Change</div>
+      <div class="ch-mid">Strike</div>
+      <div class="ch-pe">Put OI Change →</div>
+    </div>
+    <div class="butterfly-wrap">
+      <div id="butterfly"></div>
+      <div class="empty-state" id="empty-state" style="display:none">No OI changes this period</div>
+    </div>
+  </div>
+</div>
+
+<div class="lu" id="lu"></div>
+
+<div id="tip">
+  <div class="ts2" id="tt-s"></div>
+  <div class="tr2"><span class="tl2">CE Change</span><span class="tv2" id="tt-ce"></span></div>
+  <div class="tr2"><span class="tl2">PE Change</span><span class="tv2" id="tt-pe"></span></div>
+  <div class="tr2"><span class="tl2">CE Total OI</span><span class="tv2" id="tt-ct"></span></div>
+  <div class="tr2"><span class="tl2">PE Total OI</span><span class="tv2" id="tt-pt"></span></div>
+  <div class="tr2"><span class="tl2">CE LTP</span><span class="tv2" id="tt-cl"></span></div>
+  <div class="tr2"><span class="tl2">PE LTP</span><span class="tv2" id="tt-pl"></span></div>
+  <div class="tr2"><span class="tl2">Signal</span><span class="tv2" id="tt-sig"></span></div>
+</div>
+
+<script>
+// ── Resizable divider ─────────────────────────────────────
+const divider = document.getElementById('divider');
+const candlePanel = document.getElementById('candlePanel');
+const oiPanel = document.getElementById('oiPanel');
+const splitContainer = document.getElementById('splitContainer');
+let isDragging = false, startX = 0, startCW = 0;
+
+divider.addEventListener('mousedown', e => {
+  isDragging = true;
+  startX = e.clientX;
+  startCW = candlePanel.getBoundingClientRect().width;
+  divider.classList.add('dragging');
+  document.body.style.cursor = 'col-resize';
+  document.body.style.userSelect = 'none';
+});
+
+document.addEventListener('mousemove', e => {
+  if (!isDragging) return;
+  const containerW = splitContainer.getBoundingClientRect().width - 6;
+  const newCW = Math.max(80, Math.min(containerW - 80, startCW + (e.clientX - startX)));
+  const newOW = containerW - newCW;
+  candlePanel.style.width = newCW + 'px';
+  candlePanel.style.flex = 'none';
+  oiPanel.style.width = newOW + 'px';
+  oiPanel.style.flex = 'none';
+  if (chart) chart.resize();
+});
+
+document.addEventListener('mouseup', () => {
+  if (!isDragging) return;
+  isDragging = false;
+  divider.classList.remove('dragging');
+  document.body.style.cursor = '';
+  document.body.style.userSelect = '';
+  if (chart) { setTimeout(() => chart.resize(), 50); }
+});
+
+// Touch resize for mobile
+let touchStartX = 0, touchStartCW = 0;
+divider.addEventListener('touchstart', e => {
+  touchStartX = e.touches[0].clientX;
+  touchStartCW = candlePanel.getBoundingClientRect().width;
+}, { passive: true });
+
+divider.addEventListener('touchmove', e => {
+  const containerW = splitContainer.getBoundingClientRect().width - 6;
+  const newCW = Math.max(80, Math.min(containerW - 80, touchStartCW + (e.touches[0].clientX - touchStartX)));
+  candlePanel.style.width = newCW + 'px';
+  candlePanel.style.flex = 'none';
+  oiPanel.style.width = (containerW - newCW) + 'px';
+  oiPanel.style.flex = 'none';
+  if (chart) chart.resize();
+}, { passive: true });
+
+// Double click divider to reset to 50/50
+divider.addEventListener('dblclick', () => {
+  candlePanel.style.width = '';
+  candlePanel.style.flex = '1';
+  oiPanel.style.width = '';
+  oiPanel.style.flex = '1';
+  if (chart) setTimeout(() => chart.resize(), 50);
+});
+
+// ── Countdown ─────────────────────────────────────────────
+function getNextSlotSecs() {
+  const now = new Date();
+  const ist = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const h = ist.getHours(), m = ist.getMinutes(), s = ist.getSeconds();
+  const tot = h * 60 + m;
+  if (tot < 555) return { secs: (555 - tot) * 60 - s, label: "opens" };
+  if (tot > 930) return { secs: 0, label: "Closed" };
+  const rem = (tot - 555) % 3;
+  return { secs: 3 * 60 - rem * 60 - s, label: "refresh" };
+}
+
+function tickCountdown() {
+  const { secs, label } = getNextSlotSecs();
+  const valEl = document.getElementById('cd-val');
+  const cdEl = document.getElementById('countdown');
+  if (secs === 0) { valEl.textContent = label; cdEl.className = 'countdown'; return; }
+  const mm = Math.floor(secs / 60), ss = secs % 60;
+  valEl.textContent = mm > 0 ? `${mm}:${String(ss).padStart(2,'0')}` : `${ss}s`;
+  cdEl.className = secs <= 15 ? 'countdown soon' : 'countdown';
+  // Auto refresh 5 sec after slot fires
+  if (secs === 175 && sheetUrl && !demoMode) refresh();
+}
+setInterval(tickCountdown, 1000);
+tickCountdown();
+
+// ── State ─────────────────────────────────────────────────
+let sheetUrl = "", allOI = {}, allCandles = [], timestamps = [], curIdx = -1, demoMode = false, chart = null;
+let opens_g = [], highs_g = [], lows_g = [], closes_g = [];
+
+// ── Navigation ────────────────────────────────────────────
+function goFirst() { if (timestamps.length) gotoIdx(0); }
+function goLast()  { if (timestamps.length) gotoIdx(timestamps.length - 1); }
+function goPrev()  { if (curIdx > 0) gotoIdx(curIdx - 1); }
+function goNext()  { if (curIdx < timestamps.length - 1) gotoIdx(curIdx + 1); }
+
+function gotoIdx(idx) {
+  curIdx = idx;
+  const ts = timestamps[idx];
+  const p = ts.split(' ');
+  document.getElementById('ts-time').textContent = p[1] || ts;
+  document.getElementById('ts-date').textContent = p[0] || '';
+  document.getElementById('ts-counter').textContent = (idx + 1) + ' / ' + timestamps.length;
+  document.getElementById('btn-prev').disabled = idx === 0;
+  document.getElementById('btn-first').disabled = idx === 0;
+  document.getElementById('btn-next').disabled = idx === timestamps.length - 1;
+  document.getElementById('btn-last').disabled = idx === timestamps.length - 1;
+  renderOI(ts);
+  highlightCandle(idx);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') goPrev();
+  if (e.key === 'ArrowRight') goNext();
+  if (e.key === 'End') goLast();
+  if (e.key === 'Home') goFirst();
+});
+
+let tx = 0;
+document.addEventListener('touchstart', e => {
+  if (e.target.closest('.divider')) return;
+  tx = e.touches[0].clientX;
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (e.target.closest('.divider')) return;
+  const d = tx - e.changedTouches[0].clientX;
+  if (Math.abs(d) > 50) { d > 0 ? goNext() : goPrev(); }
+}, { passive: true });
+
+// ── Config ────────────────────────────────────────────────
+function saveConfig() {
+  const url = document.getElementById('sheet-url').value.trim();
+  if (!url || !url.includes('script.google.com')) { showErr("Invalid URL"); return; }
+  sheetUrl = url; demoMode = false;
+  sessionStorage.setItem('nifty_url', url);
+  document.getElementById('setup-card').style.display = 'none';
+  hideErr(); setSt("Connecting...", false); refresh();
+}
+
+window.onload = () => {
+  const s = sessionStorage.getItem('nifty_url');
+  if (s) { sheetUrl = s; document.getElementById('sheet-url').value = s; document.getElementById('setup-card').style.display = 'none'; refresh(); }
+};
+
+function setSt(t, live) { document.getElementById('stxt').textContent = t; document.getElementById('sdot').className = live ? 'live' : ''; }
+function showErr(m) { const e = document.getElementById('err'); e.textContent = "⚠️ " + m; e.style.display = 'block'; }
+function hideErr() { document.getElementById('err').style.display = 'none'; }
+function showInfo(m) { const e = document.getElementById('info'); e.textContent = "ℹ️ " + m; e.style.display = 'block'; }
+function hideInfo() { document.getElementById('info').style.display = 'none'; }
+
+function showUI() {
+  document.getElementById('navBar').style.display = 'flex';
+  document.getElementById('stats').style.display = 'grid';
+  document.getElementById('legend').style.display = 'flex';
+  document.getElementById('splitContainer').style.display = 'flex';
+}
+
+// ── Refresh ───────────────────────────────────────────────
+async function refresh() {
+  if (demoMode) return;
+  if (!sheetUrl) return;
+  setSt("Loading...", false);
+  try {
+    const r = await fetch(sheetUrl + "?action=all&t=" + Date.now());
+    const data = await r.json();
+    if (!data.changes?.length) { showInfo("No data yet — waiting for market 9:15 AM."); setSt("Waiting", false); return; }
+    hideInfo(); hideErr();
+    const wasLatest = curIdx === -1 || curIdx === timestamps.length - 1;
+    allOI = {};
+    data.changes.forEach(c => { const k = String(c.ts); if (!allOI[k]) allOI[k] = []; allOI[k].push(c); });
+    allCandles = data.candles || [];
+    timestamps = Object.keys(allOI).sort();
+    showUI();
+    buildCandleChart();
+    gotoIdx(wasLatest ? timestamps.length - 1 : Math.min(curIdx, timestamps.length - 1));
+    setSt("Live ✓", true);
+    document.getElementById('lu').textContent = "Updated: " + new Date().toLocaleTimeString('en-IN');
+  } catch (e) { showErr("Connection failed: " + e.message); setSt("Error", false); }
+}
+
+// ── Candle Chart ──────────────────────────────────────────
+function buildCandleChart() {
+  const ctx = document.getElementById('candleChart').getContext('2d');
+  if (chart) chart.destroy();
+
+  const candleMap = {};
+  allCandles.forEach(c => candleMap[String(c.ts)] = c);
+
+  const labels = [];
+  opens_g = []; highs_g = []; lows_g = []; closes_g = [];
+
+  timestamps.forEach(ts => {
+    const c = candleMap[ts];
+    labels.push(ts.split(' ')[1] || ts);
+    opens_g.push(c ? +c.open : null);
+    highs_g.push(c ? +c.high : null);
+    lows_g.push(c ? +c.low : null);
+    closes_g.push(c ? +c.close : null);
+  });
+
+  // Calculate Y-axis range from actual price data (not from 0!)
+  const validPrices = [...opens_g, ...highs_g, ...lows_g, ...closes_g].filter(v => v !== null);
+  const minP = Math.min(...validPrices);
+  const maxP = Math.max(...validPrices);
+  const padding = (maxP - minP) * 0.1 || 50;
+  const yMin = Math.floor((minP - padding) / 50) * 50;
+  const yMax = Math.ceil((maxP + padding) / 50) * 50;
+
+  const bull = '#3fb950', bear = '#f85149';
+  const bodyBg = closes_g.map((c, i) => c == null ? 'transparent' : c >= opens_g[i] ? bull + 'aa' : bear + 'aa');
+  const bodyBd = closes_g.map((c, i) => c == null ? 'transparent' : c >= opens_g[i] ? bull : bear);
+
+  chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Wick',
+          data: highs_g.map((h, i) => h == null ? null : [lows_g[i], h]),
+          backgroundColor: bodyBd,
+          borderColor: bodyBd,
+          borderWidth: 1,
+          barThickness: 2,
+          order: 2
+        },
+        {
+          label: 'Body',
+          data: closes_g.map((c, i) => c == null ? null : [Math.min(opens_g[i], c), Math.max(opens_g[i], c)]),
+          backgroundColor: bodyBg,
+          borderColor: bodyBd,
+          borderWidth: 1,
+          barThickness: 8,
+          order: 1
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 150 },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          mode: 'index', intersect: false,
+          callbacks: {
+            title: items => timestamps[items[0].dataIndex] || '',
+            label: item => {
+              if (item.datasetIndex !== 1) return null;
+              const i = item.dataIndex;
+              if (opens_g[i] == null) return 'No data';
+              return [`O: ${opens_g[i]}`, `H: ${highs_g[i]}`, `L: ${lows_g[i]}`, `C: ${closes_g[i]}`];
+            },
+            filter: item => item.datasetIndex === 1
+          },
+          backgroundColor: '#1c2128', borderColor: '#388bfd', borderWidth: 1,
+          titleColor: '#58a6ff', bodyColor: '#e6edf3', padding: 8
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#484f58', font: { size: 8 }, maxRotation: 45, maxTicksLimit: 12 }, grid: { color: '#21262d' } },
+        y: {
+          min: yMin,
+          max: yMax,
+          ticks: { color: '#484f58', font: { size: 8 }, stepSize: 50 },
+          grid: { color: '#21262d' },
+          position: 'right'
+        }
+      },
+      onClick: (evt, els) => { if (els.length) gotoIdx(els[0].dataIndex); },
+      onHover: (evt, els) => { if (els.length) renderOI(timestamps[els[0].dataIndex]); }
+    }
+  });
+}
+
+function highlightCandle(idx) {
+  if (!chart || !closes_g.length) return;
+  const bull = '#3fb950', bear = '#f85149';
+  chart.data.datasets[1].backgroundColor = closes_g.map((c, i) => {
+    if (c == null) return 'transparent';
+    const b = c >= opens_g[i];
+    return i === idx ? (b ? bull : bear) : (b ? bull + 'aa' : bear + 'aa');
+  });
+  chart.data.datasets[1].borderWidth = closes_g.map((_, i) => i === idx ? 2 : 1);
+  chart.update('none');
+}
+
+// ── OI Butterfly ──────────────────────────────────────────
+function renderOI(ts) {
+  const data = allOI[ts] || [];
+  const bf = document.getElementById('butterfly');
+  const empty = document.getElementById('empty-state');
+  bf.innerHTML = '';
+  updateStats(data);
+  if (!data.length) { empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  const maxVal = Math.max(...data.map(d => Math.max(Math.abs(d.ceDiff), Math.abs(d.peDiff))), 1);
+  const midStrike = data[Math.floor(data.length / 2)]?.strike || 0;
+
+  data.forEach(d => {
+    const isAtm = Math.abs(d.strike - midStrike) < 75;
+    const ceW = Math.min(110, Math.round((Math.abs(d.ceDiff) / maxVal) * 110));
+    const peW = Math.min(110, Math.round((Math.abs(d.peDiff) / maxVal) * 110));
+    const row = document.createElement('div');
+    row.className = 'brow' + (isAtm ? ' atm' : '');
+    const ds = JSON.stringify(d).replace(/"/g, '&quot;');
+    row.innerHTML = `
+      <div class="bce">
+        <span class="bval ce">${d.ceDiff !== 0 ? fmt(d.ceDiff) : ''}</span>
+        <div class="bfc ${d.ceDiff >= 0 ? 'add' : 'sub'}" style="width:${ceW}px" onclick="showTip(event,${ds})"></div>
+      </div>
+      <div class="slbl">${d.strike}</div>
+      <div class="bpe">
+        <div class="bfp ${d.peDiff >= 0 ? 'add' : 'sub'}" style="width:${peW}px" onclick="showTip(event,${ds})"></div>
+        <span class="bval pe">${d.peDiff !== 0 ? fmt(d.peDiff) : ''}</span>
+      </div>`;
+    bf.appendChild(row);
+  });
+}
+
+function fmt(v) {
+  if (v === 0) return '';
+  const a = Math.abs(v), s = v > 0 ? '+' : '-';
+  if (a >= 1e5) return s + (a / 1e5).toFixed(1) + 'L';
+  if (a >= 1e3) return s + (a / 1e3).toFixed(1) + 'K';
+  return s + a;
+}
+
+function updateStats(data) {
+  let ca = 0, cs = 0, pa = 0, ps = 0;
+  data.forEach(d => {
+    if (d.ceDiff > 0) ca += d.ceDiff; else cs += Math.abs(d.ceDiff);
+    if (d.peDiff > 0) pa += d.peDiff; else ps += Math.abs(d.peDiff);
+  });
+  document.getElementById('s-cea').textContent = fmt(ca) || '0';
+  document.getElementById('s-ces').textContent = fmt(cs) || '0';
+  document.getElementById('s-pea').textContent = fmt(pa) || '0';
+  document.getElementById('s-pes').textContent = fmt(ps) || '0';
+  const el = document.getElementById('s-bias');
+  const np = pa - ps, nc = ca - cs;
+  if (np > nc) { el.textContent = 'Bullish'; el.className = 'val bull'; }
+  else if (nc > np) { el.textContent = 'Bearish'; el.className = 'val bear'; }
+  else { el.textContent = 'Neutral'; el.className = 'val neut'; }
+}
+
+function showTip(evt, d) {
+  document.getElementById('tt-s').textContent = '⚡ Strike: ' + d.strike;
+  document.getElementById('tt-ce').innerHTML = `<span style="color:${d.ceDiff >= 0 ? '#f85149' : '#3fb950'}">${fmt(d.ceDiff) || '0'}</span>`;
+  document.getElementById('tt-pe').innerHTML = `<span style="color:${d.peDiff >= 0 ? '#3fb950' : '#f85149'}">${fmt(d.peDiff) || '0'}</span>`;
+  document.getElementById('tt-ct').textContent = fmt(d.ceOI || 0) || '--';
+  document.getElementById('tt-pt').textContent = fmt(d.peOI || 0) || '--';
+  document.getElementById('tt-cl').textContent = '₹' + (d.ceLTP || 0);
+  document.getElementById('tt-pl').textContent = '₹' + (d.peLTP || 0);
+  let sig = '';
+  if (d.ceDiff > 0 && d.peDiff > 0) sig = 'Both adding — Rangebound';
+  else if (d.ceDiff > 0 && d.peDiff < 0) sig = 'CE↑ PE↓ — Bearish';
+  else if (d.ceDiff < 0 && d.peDiff > 0) sig = 'PE↑ CE↓ — Bullish';
+  else if (d.ceDiff < 0 && d.peDiff < 0) sig = 'Both exit — Big move!';
+  else sig = 'No clear signal';
+  document.getElementById('tt-sig').textContent = sig;
+  const box = document.getElementById('tip');
+  box.style.display = 'block';
+  box.style.left = Math.min(evt.clientX + 12, window.innerWidth - 200) + 'px';
+  box.style.top = Math.min(evt.clientY - 60, window.innerHeight - 240) + 'px';
+  setTimeout(() => box.style.display = 'none', 6000);
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.bfc') && !e.target.closest('.bfp') && !e.target.closest('#tip'))
+    document.getElementById('tip').style.display = 'none';
+});
+
+// ── Demo ──────────────────────────────────────────────────
+function loadDemo() {
+  demoMode = true;
+  document.getElementById('setup-card').style.display = 'none';
+  document.getElementById('demo-badge').style.display = 'block';
+  setSt("Demo Mode", true); hideErr(); hideInfo();
+
+  timestamps = [];
+  for (let h = 9; h <= 15; h++) {
+    for (let m = 0; m < 60; m++) {
+      const tot = h * 60 + m;
+      if (tot < 555 || tot > 930) continue;
+      if ((tot - 555) % 3 === 0) timestamps.push(`2026-05-12 ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`);
+    }
+  }
+
+  // Realistic Nifty price — starts at 24780, moves naturally
+  let price = 24780;
+  allCandles = timestamps.map(ts => {
+    const trend = Math.sin(timestamps.indexOf(ts) / 15) * 30;
+    const chg = (Math.random() - 0.47) * 35 + trend * 0.1;
+    const o = Math.round(price * 10) / 10;
+    const c = Math.round((price + chg) * 10) / 10;
+    const h2 = Math.round(Math.max(o, c, o + Math.random() * 18) * 10) / 10;
+    const l2 = Math.round(Math.min(o, c, o - Math.random() * 18) * 10) / 10;
+    price = c;
+    return { ts, open: o, high: h2, low: l2, close: c };
+  });
+
+  allOI = {};
+  const atm = 24800;
+  const strikes = [];
+  for (let s = 23000; s <= 26500; s += 50) strikes.push(s);
+  timestamps.forEach(ts => {
+    const pd = [];
+    strikes.forEach(s => {
+      const dist = Math.abs(s - atm);
+      if (dist > 1800 && Math.random() > 0.3) return;
+      const factor = Math.max(0.03, 1 - (dist / 1800));
+      let ce = Math.round((Math.random() > 0.45 ? 1 : -1) * Math.random() * 280000 * factor);
+      let pe = Math.round((Math.random() > 0.45 ? 1 : -1) * Math.random() * 280000 * factor);
+      if (Math.abs(ce) < 8000) ce = 0;
+      if (Math.abs(pe) < 8000) pe = 0;
+      if (ce !== 0 || pe !== 0) pd.push({
+        strike: s, ceDiff: ce, peDiff: pe,
+        ceOI: Math.round(Math.random() * 8e6 * factor),
+        peOI: Math.round(Math.random() * 8e6 * factor),
+        ceLTP: Math.round(Math.max(0.5, (26500 - s) * 0.06 + Math.random() * 20) * 10) / 10,
+        peLTP: Math.round(Math.max(0.5, (s - 22500) * 0.06 + Math.random() * 20) * 10) / 10
+      });
+    });
+    allOI[ts] = pd;
+  });
+
+  showUI();
+  buildCandleChart();
+  goLast();
+  document.getElementById('lu').textContent = "Demo data — not real market data";
+}
+</script>
+</body>
+</html>
